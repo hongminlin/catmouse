@@ -1,0 +1,30 @@
+name: build-exe
+on: [workflow_dispatch, push]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check repository files
+        shell: pwsh
+        run: |
+          foreach ($f in @("cat_pet.py", "cat.ico")) {
+            if (-not (Test-Path $f)) {
+              Write-Error "Missing $f at repository root. Upload the CONTENTS of the CatPet folder, not the folder itself."
+              exit 1
+            }
+          }
+          $n = (Get-ChildItem sprites -Filter *.png -ErrorAction SilentlyContinue | Measure-Object).Count
+          if ($n -lt 8) {
+            Write-Error "sprites folder must contain 8 png files (found $n)."
+            exit 1
+          }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install PySide6-Essentials pyinstaller
+      - run: pyinstaller --noconfirm --onefile --noconsole --name CatPet --icon cat.ico --add-data "sprites;sprites" --exclude-module tkinter cat_pet.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CatPet-exe
+          path: dist/CatPet.exe
